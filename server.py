@@ -158,10 +158,17 @@ def list_busy_times(
 
     Use this to find free time: it puts no titles, places or notes in the
     conversation. Covers every calendar unless `calendar` names one.
-    Events marked free and cancelled events don't count; all-day events
-    count unless they are marked free. The same limits as list_events
-    apply. A result marked `incomplete` left out a series that repeats
-    too often to work out.
+
+    `busy` holds the timed events, leaving out those marked free.
+    `all_day` holds the days that have an all-day event, as dates with an
+    exclusive end. They are kept apart because an all-day event can fill
+    its day (a trip) or only mark it (a birthday, a reminder), and nothing
+    here says which. Don't count such a day as taken or as free without
+    saying so: tell the user it has an all-day event, look at it with
+    list_events, or ask. Cancelled events are in neither list.
+
+    The same limits as list_events apply. A result marked `incomplete`
+    left out a series that repeats too often to work out.
     """
     return _run(
         'list_busy_times',

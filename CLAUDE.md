@@ -95,6 +95,17 @@ nothing in the code reads it). Tests: `uv run pytest`.
   in front of the model. Events marked free (`TRANSP:TRANSPARENT`) and
   cancelled ones don't count. A series too costly to expand is left out
   and the result is marked `incomplete`.
+- **All-day events are not busy time.** `list_busy_times` returns them
+  apart, as `all_day`: merged spans of dates, marked free or not. At
+  first each one not marked free made its whole day busy. But reminders
+  and birthdays are all-day events that few people mark free, so on an
+  account with many of them a good share of days looked fully taken,
+  while a trip that was marked free was left out. The free mark on an
+  all-day event says little, so the server reports the day and the tool
+  description tells the model to look or ask before calling it taken or
+  free. An argument or a setting to choose the behaviour was weighed and
+  left out: the model can't know which kind of all-day events a person
+  keeps, and a setting is one more thing to configure.
 - **`get_event` reads one event by calendar and UID.** It adds what a
   listing leaves out (organizer, invitees and their replies, the rule) and
   is how the model gets a fresh `etag` after a refusal. For a series it
@@ -103,7 +114,10 @@ nothing in the code reads it). Tests: `uv run pytest`.
   tool argument: the client would send the iCloud credentials to it.
 - **Times** are ISO 8601 strings. Date-only means all-day. A date-time needs
   a UTC offset or the `timezone` argument (IANA name); there is no default
-  timezone setting.
+  timezone setting. A listing puts an all-day event at the start of its
+  day in the `timezone` given, or in UTC without one. Sorted at midnight
+  UTC, it came before a timed event of the evening before for anyone
+  west of Greenwich.
 - **Recurring events:** listed expanded per occurrence, created with an
   `rrule` argument. Each listed occurrence carries `occurrence`, the
   start its rule gave it (its RECURRENCE-ID), which names it however far

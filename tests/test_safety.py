@@ -593,6 +593,23 @@ def test_all_day_event_is_listed_on_its_day(monkeypatch):
     assert missed == []
 
 
+def test_all_day_event_is_listed_after_the_evening_before(monkeypatch):
+    holiday = stored_event(summary="Holiday", start=date(2026, 11, 14))
+    # 8 PM on the 13th in New York, which is already the 14th in UTC.
+    dinner = stored_event(
+        summary="Dinner",
+        start=datetime(2026, 11, 14, 1, tzinfo=UTC)
+    )
+    use_calendar(monkeypatch, FakeCalendar(stored=[holiday, dinner]))
+    listed = icloud.list_events(
+        '2026-11-13',
+        '2026-11-15',
+        calendar='Home',
+        timezone='America/New_York'
+    )
+    assert [event['summary'] for event in listed] == ["Dinner", "Holiday"]
+
+
 @pytest.mark.parametrize(
     'rule',
     [

@@ -503,6 +503,7 @@ def test_busy_times_are_merged_and_hold_no_text(monkeypatch):
                 'end': '2026-11-13T17:30:00+00:00',
             },
         ],
+        'all_day': [],
     }
     assert 'SECRET' not in str(busy)
 
@@ -527,12 +528,50 @@ def test_busy_times_stay_inside_the_range_and_its_timezone(monkeypatch):
             'start': '2026-11-13T00:00:00-05:00',
             'end': '2026-11-13T03:00:00-05:00',
         },
-        # An all-day event covers the day where the caller is.
-        {
-            'start': '2026-11-14T00:00:00-05:00',
-            'end': '2026-11-15T00:00:00-05:00',
-        },
     ]
+    # An all-day event takes no span of time: its day is named apart.
+    assert busy['all_day'] == [{'start': '2026-11-14', 'end': '2026-11-15'}]
+
+
+def test_all_day_events_are_days_apart_from_busy_time(monkeypatch):
+    marked_free = stored_event(summary="Birthday", start=date(2026, 11, 16))
+    marked_free.events[0].add('transp', 'TRANSPARENT')
+    cancelled = stored_event(summary="Off", start=date(2026, 11, 20))
+    cancelled.events[0].add('status', 'CANCELLED')
+    calendar = FakeCalendar(stored=[
+        # Began before the range and runs two days into it.
+        stored_event(
+            summary="Trip",
+            start=date(2026, 11, 10),
+            duration=timedelta(days=5)
+        ),
+        # The day the trip ends on, so the two are joined.
+        stored_event(summary="Reminder", start=date(2026, 11, 15)),
+        marked_free,
+        cancelled,
+        stored_event(
+            summary="Dentist",
+            start=datetime(2026, 11, 18, 15, tzinfo=UTC)
+        ),
+    ])
+    use_calendar(monkeypatch, calendar)
+    busy = icloud.list_busy_times(
+        '2026-11-13',
+        '2026-11-22',
+        calendar='Home',
+        timezone='America/New_York'
+    )
+    assert busy == {
+        'busy': [
+            {
+                'start': '2026-11-18T10:00:00-05:00',
+                'end': '2026-11-18T11:00:00-05:00',
+            },
+        ],
+        # Marked free or not, an all-day event is listed; a cancelled
+        # one is not.
+        'all_day': [{'start': '2026-11-13', 'end': '2026-11-17'}],
+    }
 
 
 def test_busy_times_say_when_a_series_was_left_out(monkeypatch):

@@ -24,6 +24,10 @@ Anthropic or Modal.
 | `update_event`    | Change an event, or one occurrence of a recurring one    |
 | `delete_event`    | Delete an event, one occurrence, or the rest of a series |
 
+`list_busy_times` counts timed events only. The days that have an all-day
+event come back in a separate list, because such an event may be a trip
+or only a birthday.
+
 An event can have a title, time, location, description, web link and
 alerts, and can be marked as free time. With a place's coordinates as well
 as its name, Apple's Calendar shows a map for it; that part has been

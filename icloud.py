@@ -330,6 +330,9 @@ def list_events(
     )
     deadline = _deadline()
     range_start, range_end = _range(start, end, timezone)
+    # An all-day event is put at the start of its day where the caller
+    # is. At midnight UTC it would come before the evening before it.
+    zone = _zone(timezone) or UTC
     found = []
     size = 0
     matches = _search(range_start, range_end, calendar, query, deadline)
@@ -340,7 +343,7 @@ def list_events(
         size += _size(entry)
         if size > MAX_RESPONSE_CHARS:
             raise CalendarError(TOO_MUCH_TEXT)
-        found.append((_sort_key(component.start), entry))
+        found.append((_moment(component.start, zone), entry))
 
     # The last event's expansion may be what ran out the clock.
     _check_deadline(deadline)
@@ -356,8 +359,11 @@ def list_busy_times(
 ) -> dict:
     """Return when the calendars are busy within [start, end), merged.
 
-    Only times come back, no titles or other text. Events marked free
-    and cancelled events don't count. A series that costs too much to
+    Only times come back, no titles or other text. 'busy' holds the
+    timed events, leaving out those marked free. 'all_day' holds the
+    days that have an all-day event, marked free or not: such an event
+    may fill its day or only mark it, and nothing stored says which.
+    Cancelled events are in neither. A series that costs too much to
     expand is left out, and the result is then marked 'incomplete'.
     """
     _check_lengths(
@@ -369,13 +375,22 @@ def list_busy_times(
     deadline = _deadline()
     range_start, range_end = _range(start, end, timezone)
     zone = _zone(timezone) or UTC
+    first_day, day_after = _days(range_start, range_end, zone)
     spans = []
+    days = []
     incomplete = False
     matches = _search(range_start, range_end, calendar, None, deadline)
     for component, _, _, complete in matches:
         if not complete:
             incomplete = True
-        elif _is_busy(component):
+        elif _is_cancelled(component):
+            continue
+        elif not isinstance(component.start, datetime):
+            begins = max(component.start, first_day)
+            ends = min(component.end, day_after)
+            if begins < ends:
+                days.append((begins, ends))
+        elif not _is_free(component):
             begins = max(_moment(component.start, zone), range_start)
             ends = min(_moment(component.end, zone), range_end)
             if begins < ends:
@@ -389,6 +404,10 @@ def list_busy_times(
                 'end': ends.astimezone(zone).isoformat(),
             }
             for begins, ends in _merged(spans)
+        ],
+        'all_day': [
+            {'start': begins.isoformat(), 'end': ends.isoformat()}
+            for begins, ends in _merged(days)
         ],
     }
     if incomplete:
@@ -1742,11 +1761,28 @@ def _size(entry: dict) -> int:
     return sum(len(str(value)) for value in entry.values())
 
 
-def _is_busy(component: icalendar.Event) -> bool:
-    """Whether an event takes up the time it covers."""
-    free = str(component.get('TRANSP', '')).upper() == 'TRANSPARENT'
-    cancelled = str(component.get('STATUS', '')).upper() == 'CANCELLED'
-    return not free and not cancelled
+def _is_free(component: icalendar.Event) -> bool:
+    """Whether an event is marked as leaving its time free."""
+    return str(component.get('TRANSP', '')).upper() == 'TRANSPARENT'
+
+
+def _is_cancelled(component: icalendar.Event) -> bool:
+    return str(component.get('STATUS', '')).upper() == 'CANCELLED'
+
+
+def _days(
+    range_start: datetime,
+    range_end: datetime,
+    zone
+) -> tuple[date, date]:
+    """Return the days a range touches where the caller is: the first
+    of them, and the day after the last."""
+    first = range_start.astimezone(zone)
+    last = range_end.astimezone(zone)
+    day_after = last.date()
+    if last.time() != time.min:
+        day_after += timedelta(days=1)
+    return first.date(), day_after
 
 
 def _moment(value: date | datetime, zone) -> datetime:
@@ -1759,10 +1795,9 @@ def _moment(value: date | datetime, zone) -> datetime:
     return value
 
 
-def _merged(
-    spans: list[tuple[datetime, datetime]]
-) -> list[tuple[datetime, datetime]]:
-    """Join spans of time that overlap or touch, earliest first."""
+def _merged(spans: list[tuple[date, date]]) -> list[tuple[date, date]]:
+    """Join spans of time or of days that overlap or touch, earliest
+    first."""
     merged = []
     for begins, ends in sorted(spans):
         if merged and begins <= merged[-1][1]:
