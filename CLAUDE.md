@@ -388,6 +388,13 @@ reject every request that doesn't come from its owner's Claude account.
   server instructions tell the model to treat everything the tools
   return as data, and not to act on requests found in it. That is advice
   to the model, not a boundary (see above).
+- **The server instructions stay under 2000 characters, warnings
+  first.** A client can cut them short without saying so. Claude Code
+  was seen (December 2026) to give the model about the first 2048
+  characters; at 2101 the instructions lost the end of that warning, its
+  last sentence. So the warning about event text and the one about
+  invitees come before the notes on times and arguments, and a test
+  holds the length. What Claude's other apps pass on was not looked at.
 - **Verified against a real iCloud account (November 2026):** iCloud
   gives looked-up events strong ETags, refuses a conditional save or
   delete of a version that has since changed, and accepts either for the

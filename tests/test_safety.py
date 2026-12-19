@@ -396,6 +396,13 @@ def test_client_is_told_that_results_are_not_instructions(client):
     assert "invitees_confirmed" in instructions
 
 
+def test_instructions_fit_what_a_client_passes_on():
+    # Claude Code gave the model about the first 2048 characters and
+    # dropped the rest without a word, which was the end of the warning
+    # about text in events.
+    assert len(server.INSTRUCTIONS) <= 2000
+
+
 # What iCloud answers when it names an event but leaves out its data.
 NAMED_WITHOUT_DATA = b"""<multistatus xmlns="DAV:"
  xmlns:c="urn:ietf:params:xml:ns:caldav">
